@@ -1,35 +1,111 @@
 # SmartDesk
 
-**Gestão de incidentes de TI para e-commerce** · Em planejamento
+Sistema de demonstração para abertura, consulta e acompanhamento de chamados de suporte de TI em uma operação de e-commerce.
 
-Um pedido aparece como pago na loja, mas não chega ao ERP. Como descobrir se a falha afeta outros clientes? O SmartDesk vai reunir o relato, as evidências e o histórico do atendimento em um único chamado.
+O projeto conecta uma interface web a uma API REST com FastAPI e a um banco de dados MySQL. Os dados cadastrados são fictícios.
 
-## Primeiro cenário de atendimento
+## Funcionalidades
 
-1. A operação informa o pedido fictício `PED-1042`, o horário e o impacto no faturamento.
-2. O N1 compara os registros da loja e do ERP, verifica pedidos do mesmo período e documenta o que encontrou.
-3. Se a causa continuar incerta, o N2 recebe o histórico, as evidências sem dados pessoais e uma hipótese para testar.
-4. O analista confirma a integração do pedido, registra a solução e encerra o chamado.
+- Listagem de chamados e resumo por volume, atividade e prioridade crítica.
+- Abertura de chamados pela interface.
+- Consulta de um chamado pelo identificador.
+- Atualização do status do chamado.
+- Registro da mudança de status na tabela de histórico.
 
-[Ver requisitos e critérios de aceite](requisitos.md)
+## Tecnologias
 
-## Plano de desenvolvimento
+- Python 3.15
+- FastAPI e Uvicorn
+- MySQL e MySQL Connector/Python
+- HTML, CSS e JavaScript
+- Swagger UI para consultar e interagir com a API
 
-- [x] Definir o primeiro cenário e organizar o repositório
-- [ ] Modelar chamados, usuários e histórico no MySQL
-- [ ] Implementar e testar a API REST com Python e FastAPI
-- [ ] Criar a interface em HTML, CSS e JavaScript
-- [ ] Medir tempo de resolução, cumprimento de SLA e chamados em aberto no Power BI
+## Estrutura do projeto
 
-## Estrutura planejada
+```text
+backend/
+  database.py
+  main.py
+  requirements.txt
+frontend/
+  index.html
+  css/
+    style.css
+  js/
+    script.js
+sql/
+  00_create_database.sql
+  01_create_tables.sql
+  02_insert_data.sql
+  03_insert_users.sql
+  04_insert_tickets.sql
+  05_analysis.sql
+```
 
-| Pasta | Finalidade |
-| --- | --- |
-| backend | API e regras de atendimento |
-| frontend | Abertura e acompanhamento de chamados |
-| sql | Esquema e dados fictícios |
-| tests | Testes automatizados |
-| dashboard | Relatórios e indicadores |
+## Configuração local
 
+### 1. Prepare o banco de dados
 
-Esta versão contém a documentação e a configuração do Git. A aplicação ainda não está disponível para execução.
+No MySQL Workbench, execute os scripts da pasta `sql` na ordem numérica. Os arquivos de inserção devem ser executados uma vez para evitar duplicidade.
+
+### 2. Prepare o ambiente Python
+
+Na pasta principal do projeto, execute no PowerShell:
+
+```powershell
+py -3.15 -m venv .venv
+```
+
+Crie um arquivo `.env` na raiz do projeto com as configurações da sua instalação local do MySQL:
+
+```env
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD="sua senha local do MySQL"
+DB_NAME=smartdesk
+```
+
+Não compartilhe nem envie o arquivo `.env` ao GitHub. O `.gitignore` do projeto está configurado para ignorá-lo.
+
+Instale as dependências:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
+
+### 3. Inicie a API
+
+Na raiz do projeto, execute:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --app-dir backend
+```
+
+A API ficará disponível em `http://127.0.0.1:8000`. A documentação interativa do Swagger fica em `http://127.0.0.1:8000/docs`.
+
+### 4. Abra o frontend
+
+No VS Code, abra `frontend/index.html` e clique em **Go Live**. Mantenha a API em execução enquanto usa a interface.
+
+## Rotas da API
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/` | Mensagem inicial |
+| GET | `/health` | Verificação de funcionamento |
+| GET | `/tickets` | Lista os chamados |
+| GET | `/tickets/{ticket_id}` | Consulta um chamado |
+| POST | `/tickets` | Cria um chamado |
+| PATCH | `/tickets/{ticket_id}/status` | Atualiza o status e registra o histórico |
+
+## Observação sobre o protótipo
+
+O projeto ainda não tem autenticação. Por isso, a interface usa o identificador fixo de uma analista fictícia ao registrar mudanças de status. Essa identificação deverá ser substituída pelo usuário autenticado numa etapa futura.
+
+## Próximas melhorias
+
+- Implementar autenticação e níveis de acesso.
+- Adicionar filtros e busca de chamados.
+- Calcular indicadores de SLA com datas de resposta e resolução.
+- Expandir a análise dos dados e criar um dashboard gerencial.
