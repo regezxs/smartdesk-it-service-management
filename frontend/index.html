@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartDesk | Central de chamados</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/script.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="#">
+            <span class="brand-icon">S</span>
+            <span>SmartDesk</span>
+        </a>
+        <span class="topbar-label">Central de suporte de TI</span>
+    </header>
+
+    <main class="container">
+        <section class="welcome">
+            <div>
+                <p class="eyebrow">SERVICE DESK</p>
+                <h1>Olá! Como podemos ajudar?</h1>
+                <p class="subtitle">Abra um chamado ou acompanhe as solicitações da equipe.</p>
+            </div>
+            <span class="welcome-icon" aria-hidden="true">✦</span>
+        </section>
+
+        <section class="metrics" aria-label="Resumo dos chamados">
+            <article class="metric-card">
+                <span class="metric-label">Todos os chamados</span>
+                <strong id="total-tickets">—</strong>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Em andamento</span>
+                <strong id="open-tickets">—</strong>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Prioridade crítica</span>
+                <strong id="critical-tickets">—</strong>
+            </article>
+        </section>
+
+        <div class="content-grid">
+            <section class="panel form-panel">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">NOVA SOLICITAÇÃO</p>
+                        <h2>Abrir chamado</h2>
+                    </div>
+                    <span class="heading-icon" aria-hidden="true">＋</span>
+                </div>
+
+                <form id="ticket-form">
+                    <label for="title">Título</label>
+                    <input
+                        id="title"
+                        name="title"
+                        type="text"
+                        minlength="5"
+                        maxlength="200"
+                        placeholder="Ex.: Pedido não apareceu no ERP"
+                        required
+                    >
+
+                    <label for="description">Descreva o problema</label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        minlength="10"
+                        rows="4"
+                        placeholder="Conte o que aconteceu e qual área foi afetada."
+                        required
+                    ></textarea>
+
+                    <label for="requester">Solicitante</label>
+                    <select id="requester" name="requester_id" required>
+                        <option value="1">Camila Nogueira — Atendimento</option>
+                        <option value="2">Rafael Martins — Logística</option>
+                    </select>
+
+                    <div class="form-row">
+                        <div>
+                            <label for="category">Categoria</label>
+                            <select id="category" name="category_id" required>
+                                <option value="1">Hardware</option>
+                                <option value="2">Software</option>
+                                <option value="3">Redes</option>
+                                <option value="4">ERP</option>
+                                <option value="5">Banco de Dados</option>
+                                <option value="6">E-commerce</option>
+                                <option value="7">Integração API</option>
+                                <option value="8">Faturamento</option>
+                                <option value="9">Estoque</option>
+                                <option value="10">Acesso</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="priority">Prioridade</label>
+                            <select id="priority" name="priority_id" required>
+                                <option value="1">Baixa</option>
+                                <option value="2" selected>Média</option>
+                                <option value="3">Alta</option>
+                                <option value="4">Crítica</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <p id="form-message" class="form-message" role="status"></p>
+
+                    <button id="submit-button" class="primary-button" type="submit">
+                        Enviar chamado
+                    </button>
+                </form>
+            </section>
+
+            <section class="panel tickets-panel">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">ACOMPANHAMENTO</p>
+                        <h2>Chamados recentes</h2>
+                    </div>
+                    <button id="refresh-button" class="refresh-button" type="button">
+                        Atualizar
+                    </button>
+                </div>
+
+                <p id="list-message" class="list-message">Carregando chamados...</p>
+                <div id="ticket-list" class="ticket-list"></div>
+            </section>
+        </div>
+    </main>
+
+    <footer>
+        <p>SmartDesk · Projeto de gerenciamento de chamados de TI</p>
+    </footer>
+</body>
+</html>
