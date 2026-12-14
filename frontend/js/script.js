@@ -1,4 +1,15 @@
 const API_BASE_URL = "http://127.0.0.1:8000";
+const DEMO_ANALYST_ID = 3;
+
+const STATUS_OPTIONS = [
+    { id: 1, name: "Aberto" },
+    { id: 2, name: "Em atendimento" },
+    { id: 3, name: "Aguardando usuário" },
+    { id: 4, name: "Escalado" },
+    { id: 5, name: "Resolvido" },
+    { id: 6, name: "Fechado" },
+    { id: 7, name: "Cancelado" },
+];
 
 const ticketForm = document.querySelector("#ticket-form");
 const ticketList = document.querySelector("#ticket-list");
@@ -29,6 +40,11 @@ function getStatusClass(status) {
         .replace(/\s+/g, "-");
 }
 
+function getStatusId(statusName) {
+    const status = STATUS_OPTIONS.find((option) => option.name === statusName);
+    return status ? status.id : 1;
+}
+
 async function loadTickets() {
     listMessage.textContent = "Carregando chamados...";
     ticketList.replaceChildren();
@@ -44,9 +60,11 @@ async function loadTickets() {
         const tickets = data.tickets ?? [];
 
         document.querySelector("#total-tickets").textContent = data.total ?? 0;
+
         document.querySelector("#open-tickets").textContent = tickets.filter(
             (ticket) => !["Fechado", "Cancelado", "Resolvido"].includes(ticket.status)
         ).length;
+
         document.querySelector("#critical-tickets").textContent = tickets.filter(
             (ticket) => ticket.priority === "Crítica"
         ).length;
@@ -58,24 +76,55 @@ async function loadTickets() {
 
         listMessage.textContent = "";
 
-        ticketList.innerHTML = tickets.map((ticket) => `
-            <article class="ticket-card">
-                <div class="ticket-card-top">
-                    <div>
-                        <p class="ticket-id">Chamado #${escapeHtml(ticket.ticket_id)}</p>
-                        <h3>${escapeHtml(ticket.title)}</h3>
+        ticketList.innerHTML = tickets.map((ticket) => {
+            const ticketId = Number(ticket.ticket_id);
+            const statusOptions = STATUS_OPTIONS.map((status) => `
+                <option
+                    value="${status.id}"
+                    ${status.id === getStatusId(ticket.status) ? "selected" : ""}
+                >
+                    ${escapeHtml(status.name)}
+                </option>
+            `).join("");
+
+            return `
+                <article class="ticket-card">
+                    <div class="ticket-card-top">
+                        <div>
+                            <p class="ticket-id">Chamado #${ticketId}</p>
+                            <h3>${escapeHtml(ticket.title)}</h3>
+                        </div>
+                        <span class="status-badge ${escapeHtml(getStatusClass(ticket.status))}">
+                            ${escapeHtml(ticket.status)}
+                        </span>
                     </div>
-                    <span class="status-badge ${escapeHtml(getStatusClass(ticket.status))}">
-                        ${escapeHtml(ticket.status)}
-                    </span>
-                </div>
-                <p class="ticket-description">${escapeHtml(ticket.description)}</p>
-                <p class="ticket-meta">
-                    ${escapeHtml(ticket.category)} · Prioridade ${escapeHtml(ticket.priority)}
-                    · Solicitante: ${escapeHtml(ticket.requester)}
-                </p>
-            </article>
-        `).join("");
+
+                    <p class="ticket-description">
+                        ${escapeHtml(ticket.description)}
+                    </p>
+
+                    <p class="ticket-meta">
+                        ${escapeHtml(ticket.category)}
+                        · Prioridade ${escapeHtml(ticket.priority)}
+                        · Solicitante: ${escapeHtml(ticket.requester)}
+                    </p>
+
+                    <div class="ticket-actions">
+                        <label for="status-${ticketId}">Atualizar status</label>
+                        <select id="status-${ticketId}" class="status-select">
+                            ${statusOptions}
+                        </select>
+                        <button
+                            class="status-update-button"
+                            type="button"
+                            data-ticket-id="${ticketId}"
+                        >
+                            Salvar status
+                        </button>
+                    </div>
+                </article>
+            `;
+        }).join("");
     } catch (error) {
         listMessage.textContent =
             "Não consegui acessar a API. Confira se o servidor está ligado.";
@@ -128,6 +177,47 @@ ticketForm.addEventListener("submit", async (event) => {
     } finally {
         submitButton.disabled = false;
         submitButton.textContent = "Enviar chamado";
+    }
+});
+
+ticketList.addEventListener("click", async (event) => {
+    const button = event.target.closest(".status-update-button");
+
+    if (!button) {
+        return;
+    }
+
+    const ticketId = Number(button.dataset.ticketId);
+    const select = document.querySelector(`#status-${ticketId}`);
+
+    button.disabled = true;
+    button.textContent = "Salvando...";
+
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/tickets/${ticketId}/status`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    status_id: Number(select.value),
+                    changed_by: DEMO_ANALYST_ID,
+                }),
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Não foi possível atualizar o status.");
+        }
+
+        await loadTickets();
+        listMessage.textContent = result.message;
+    } catch (error) {
+        listMessage.textContent = error.message;
     }
 });
 
