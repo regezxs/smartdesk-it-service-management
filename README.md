@@ -98,6 +98,7 @@ No VS Code, abra `frontend/index.html` e clique em **Go Live**. Mantenha a API e
 | GET | `/tickets/{ticket_id}` | Consulta um chamado |
 | POST | `/tickets` | Cria um chamado |
 | PATCH | `/tickets/{ticket_id}/status` | Atualiza o status e registra o histórico |
+| GET | `/tickets/{ticket_id}/history` | Consulta o histórico de alterações do chamado |
 
 ## Observação sobre o protótipo
 
@@ -109,3 +110,4 @@ O projeto ainda não tem autenticação. Por isso, a interface usa o identificad
 - Adicionar filtros e busca de chamados.
 - Calcular indicadores de SLA com datas de resposta e resolução.
 - Expandir a análise dos dados e criar um dashboard gerencial.
+
