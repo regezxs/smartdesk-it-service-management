@@ -1,0 +1,148 @@
+import mysql.connector
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from backend.database import get_connection
+
+
+app = FastAPI(
+    title="SmartDesk API",
+    description="API para gerenciamento de chamados de TI",
+    version="0.1.0",
+)
+
+
+class TicketCreate(BaseModel):
+    title: str = Field(min_length=5, max_length=200)
+    description: str = Field(min_length=10)
+    requester_id: int = Field(gt=0)
+    category_id: int = Field(gt=0)
+    priority_id: int = Field(gt=0)
+
+
+@app.get("/")
+def home():
+    return {"message": "SmartDesk API está funcionando"}
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
+@app.get("/tickets")
+def list_tickets():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                t.ticket_id,
+                t.title,
+                t.description,
+                requester.full_name AS requester,
+                analyst.full_name AS assigned_to,
+                c.category_name AS category,
+                p.priority_name AS priority,
+                s.status_name AS status,
+                t.support_level,
+                t.created_at
+            FROM tickets t
+            INNER JOIN users requester
+                ON t.requester_id = requester.user_id
+            LEFT JOIN users analyst
+                ON t.assigned_to = analyst.user_id
+            INNER JOIN categories c
+                ON t.category_id = c.category_id
+            INNER JOIN priorities p
+                ON t.priority_id = p.priority_id
+            INNER JOIN ticket_status s
+                ON t.status_id = s.status_id
+            ORDER BY t.ticket_id
+        """)
+
+        tickets = cursor.fetchall()
+
+        return {
+            "total": len(tickets),
+            "tickets": tickets,
+        }
+
+    except mysql.connector.Error as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível consultar os chamados no banco de dados.",
+        ) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.post("/tickets", status_code=201)
+def create_ticket(ticket: TicketCreate):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            INSERT INTO tickets (
+                title,
+                description,
+                requester_id,
+                category_id,
+                priority_id,
+                status_id,
+                support_level
+            )
+            VALUES (
+                %s, %s, %s, %s, %s,
+                (
+                    SELECT status_id
+                    FROM ticket_status
+                    WHERE status_name = 'Aberto'
+                ),
+                'N1'
+            )
+            """,
+            (
+                ticket.title,
+                ticket.description,
+                ticket.requester_id,
+                ticket.category_id,
+                ticket.priority_id,
+            ),
+        )
+
+        ticket_id = cursor.lastrowid
+        connection.commit()
+
+        return {
+            "message": "Chamado criado com sucesso.",
+            "ticket_id": ticket_id,
+        }
+
+    except mysql.connector.Error as error:
+        if connection is not None:
+            connection.rollback()
+
+        raise HTTPException(
+            status_code=400,
+            detail="Não foi possível criar o chamado. Confira os IDs informados.",
+        ) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
