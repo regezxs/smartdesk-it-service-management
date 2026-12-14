@@ -428,3 +428,37 @@ footer {
     cursor: wait;
     opacity: 0.7;
 }
+.history-toggle-button {
+    margin-top: 12px;
+    padding: 8px 0;
+    color: #6045c2;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.history-content {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: #f7f6fc;
+    border-radius: 10px;
+}
+
+.history-entry {
+    margin: 0;
+    padding: 8px 0;
+    color: #555a70;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.history-entry + .history-entry {
+    border-top: 1px solid #e7e5f0;
+}
+
+.history-entry small {
+    color: #888b9c;
+}

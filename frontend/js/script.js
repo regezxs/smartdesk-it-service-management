@@ -41,7 +41,10 @@ function getStatusClass(status) {
 }
 
 function getStatusId(statusName) {
-    const status = STATUS_OPTIONS.find((option) => option.name === statusName);
+    const status = STATUS_OPTIONS.find(
+        (option) => option.name === statusName
+    );
+
     return status ? status.id : 1;
 }
 
@@ -59,15 +62,21 @@ async function loadTickets() {
         const data = await response.json();
         const tickets = data.tickets ?? [];
 
-        document.querySelector("#total-tickets").textContent = data.total ?? 0;
+        document.querySelector("#total-tickets").textContent =
+            data.total ?? 0;
 
-        document.querySelector("#open-tickets").textContent = tickets.filter(
-            (ticket) => !["Fechado", "Cancelado", "Resolvido"].includes(ticket.status)
-        ).length;
+        document.querySelector("#open-tickets").textContent =
+            tickets.filter(
+                (ticket) =>
+                    !["Fechado", "Cancelado", "Resolvido"].includes(
+                        ticket.status
+                    )
+            ).length;
 
-        document.querySelector("#critical-tickets").textContent = tickets.filter(
-            (ticket) => ticket.priority === "Crítica"
-        ).length;
+        document.querySelector("#critical-tickets").textContent =
+            tickets.filter(
+                (ticket) => ticket.priority === "Crítica"
+            ).length;
 
         if (tickets.length === 0) {
             listMessage.textContent = "Ainda não há chamados cadastrados.";
@@ -78,6 +87,7 @@ async function loadTickets() {
 
         ticketList.innerHTML = tickets.map((ticket) => {
             const ticketId = Number(ticket.ticket_id);
+
             const statusOptions = STATUS_OPTIONS.map((status) => `
                 <option
                     value="${status.id}"
@@ -94,7 +104,10 @@ async function loadTickets() {
                             <p class="ticket-id">Chamado #${ticketId}</p>
                             <h3>${escapeHtml(ticket.title)}</h3>
                         </div>
-                        <span class="status-badge ${escapeHtml(getStatusClass(ticket.status))}">
+
+                        <span class="status-badge ${escapeHtml(
+                            getStatusClass(ticket.status)
+                        )}">
                             ${escapeHtml(ticket.status)}
                         </span>
                     </div>
@@ -110,10 +123,17 @@ async function loadTickets() {
                     </p>
 
                     <div class="ticket-actions">
-                        <label for="status-${ticketId}">Atualizar status</label>
-                        <select id="status-${ticketId}" class="status-select">
+                        <label for="status-${ticketId}">
+                            Atualizar status
+                        </label>
+
+                        <select
+                            id="status-${ticketId}"
+                            class="status-select"
+                        >
                             ${statusOptions}
                         </select>
+
                         <button
                             class="status-update-button"
                             type="button"
@@ -122,6 +142,20 @@ async function loadTickets() {
                             Salvar status
                         </button>
                     </div>
+
+                    <button
+                        class="history-toggle-button"
+                        type="button"
+                        data-ticket-id="${ticketId}"
+                    >
+                        Ver histórico
+                    </button>
+
+                    <div
+                        class="history-content"
+                        id="history-${ticketId}"
+                        hidden
+                    ></div>
                 </article>
             `;
         }).join("");
@@ -162,7 +196,9 @@ ticketForm.addEventListener("submit", async (event) => {
         const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(result.detail || "Não foi possível abrir o chamado.");
+            throw new Error(
+                result.detail || "Não foi possível abrir o chamado."
+            );
         }
 
         formMessage.textContent =
@@ -181,17 +217,74 @@ ticketForm.addEventListener("submit", async (event) => {
 });
 
 ticketList.addEventListener("click", async (event) => {
-    const button = event.target.closest(".status-update-button");
+    const historyButton = event.target.closest(".history-toggle-button");
 
-    if (!button) {
+    if (historyButton) {
+        const ticketId = Number(historyButton.dataset.ticketId);
+        const historyPanel = document.querySelector(`#history-${ticketId}`);
+        const shouldOpen = historyPanel.hidden;
+
+        historyPanel.hidden = !shouldOpen;
+        historyButton.textContent = shouldOpen
+            ? "Ocultar histórico"
+            : "Ver histórico";
+
+        if (!shouldOpen || historyPanel.dataset.loaded === "true") {
+            return;
+        }
+
+        historyPanel.textContent = "Carregando histórico...";
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/tickets/${ticketId}/history`
+            );
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || "Não foi possível carregar o histórico."
+                );
+            }
+
+            if (data.history.length === 0) {
+                historyPanel.textContent =
+                    "Este chamado ainda não tem alterações.";
+            } else {
+                historyPanel.innerHTML = data.history.map((entry) => `
+                    <p class="history-entry">
+                        <strong>${escapeHtml(entry.changed_by)}</strong>
+                        alterou o status de
+                        <strong>${escapeHtml(entry.old_value)}</strong>
+                        para
+                        <strong>${escapeHtml(entry.new_value)}</strong>
+                        <br>
+                        <small>
+                            ${new Date(entry.changed_at).toLocaleString("pt-BR")}
+                        </small>
+                    </p>
+                `).join("");
+            }
+
+            historyPanel.dataset.loaded = "true";
+        } catch (error) {
+            historyPanel.textContent = error.message;
+        }
+
         return;
     }
 
-    const ticketId = Number(button.dataset.ticketId);
+    const statusButton = event.target.closest(".status-update-button");
+
+    if (!statusButton) {
+        return;
+    }
+
+    const ticketId = Number(statusButton.dataset.ticketId);
     const select = document.querySelector(`#status-${ticketId}`);
 
-    button.disabled = true;
-    button.textContent = "Salvando...";
+    statusButton.disabled = true;
+    statusButton.textContent = "Salvando...";
 
     try {
         const response = await fetch(
@@ -211,13 +304,17 @@ ticketList.addEventListener("click", async (event) => {
         const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(result.detail || "Não foi possível atualizar o status.");
+            throw new Error(
+                result.detail || "Não foi possível atualizar o status."
+            );
         }
 
         await loadTickets();
         listMessage.textContent = result.message;
     } catch (error) {
         listMessage.textContent = error.message;
+        statusButton.disabled = false;
+        statusButton.textContent = "Salvar status";
     }
 });
 

@@ -1,7 +1,7 @@
 import mysql.connector
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from backend.database import get_connection
 
@@ -22,6 +22,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type"],
 )
+
 
 class TicketCreate(BaseModel):
     title: str = Field(min_length=5, max_length=200)
@@ -134,6 +135,62 @@ def get_ticket(ticket_id: int):
         raise HTTPException(
             status_code=500,
             detail="Não foi possível consultar o chamado no banco de dados.",
+        ) from error
+
+    finally:
+        close_database_resources(cursor, connection)
+
+
+@app.get("/tickets/{ticket_id}/history")
+def list_ticket_history(ticket_id: int):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            "SELECT ticket_id FROM tickets WHERE ticket_id = %s",
+            (ticket_id,),
+        )
+
+        if cursor.fetchone() is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Chamado não encontrado.",
+            )
+
+        cursor.execute(
+            """
+            SELECT
+                h.history_id,
+                h.field_name,
+                h.old_value,
+                h.new_value,
+                h.changed_at,
+                u.full_name AS changed_by
+            FROM ticket_history h
+            INNER JOIN users u
+                ON h.changed_by = u.user_id
+            WHERE h.ticket_id = %s
+            ORDER BY h.changed_at DESC, h.history_id DESC
+            """,
+            (ticket_id,),
+        )
+
+        history = cursor.fetchall()
+
+        return {
+            "ticket_id": ticket_id,
+            "total": len(history),
+            "history": history,
+        }
+
+    except mysql.connector.Error as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível consultar o histórico do chamado.",
         ) from error
 
     finally:
