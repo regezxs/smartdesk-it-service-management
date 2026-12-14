@@ -146,3 +146,63 @@ def create_ticket(ticket: TicketCreate):
             cursor.close()
         if connection is not None and connection.is_connected():
             connection.close()
+
+@app.get("/tickets/{ticket_id}")
+def get_ticket(ticket_id: int):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT
+                t.ticket_id,
+                t.title,
+                t.description,
+                requester.full_name AS requester,
+                analyst.full_name AS assigned_to,
+                c.category_name AS category,
+                p.priority_name AS priority,
+                s.status_name AS status,
+                t.support_level,
+                t.created_at
+            FROM tickets t
+            INNER JOIN users requester
+                ON t.requester_id = requester.user_id
+            LEFT JOIN users analyst
+                ON t.assigned_to = analyst.user_id
+            INNER JOIN categories c
+                ON t.category_id = c.category_id
+            INNER JOIN priorities p
+                ON t.priority_id = p.priority_id
+            INNER JOIN ticket_status s
+                ON t.status_id = s.status_id
+            WHERE t.ticket_id = %s
+            """,
+            (ticket_id,),
+        )
+
+        ticket = cursor.fetchone()
+
+        if ticket is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Chamado não encontrado.",
+            )
+
+        return ticket
+
+    except mysql.connector.Error as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível consultar o chamado no banco de dados.",
+        ) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
