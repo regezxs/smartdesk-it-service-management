@@ -48,7 +48,10 @@ TICKET_SELECT = """
         p.priority_name AS priority,
         s.status_name AS status,
         t.support_level,
-        t.created_at
+        t.created_at,
+        t.first_response_at,
+        t.resolved_at,
+        t.closed_at
     FROM tickets t
     INNER JOIN users requester
         ON t.requester_id = requester.user_id
@@ -256,7 +259,6 @@ def create_ticket(ticket: TicketCreate):
     finally:
         close_database_resources(cursor, connection)
 
-
 @app.patch("/tickets/{ticket_id}/status")
 def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
     connection = None
@@ -300,21 +302,87 @@ def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
                 detail="Status não encontrado.",
             )
 
-        if current_ticket["status_name"] == new_status["status_name"]:
+        old_status_name = current_ticket["status_name"]
+        new_status_name = new_status["status_name"]
+
+        if old_status_name == new_status_name:
             return {
                 "message": "O chamado já está com esse status.",
                 "ticket_id": ticket_id,
-                "status": new_status["status_name"],
+                "status": new_status_name,
             }
 
-        cursor.execute(
-            """
-            UPDATE tickets
-            SET status_id = %s
-            WHERE ticket_id = %s
-            """,
-            (update.status_id, ticket_id),
-        )
+        active_statuses = {
+            "Aberto",
+            "Em atendimento",
+            "Aguardando usuário",
+            "Escalado",
+        }
+
+        if new_status_name == "Em atendimento":
+            cursor.execute(
+                """
+                UPDATE tickets
+                SET
+                    status_id = %s,
+                    first_response_at = COALESCE(
+                        first_response_at,
+                        CURRENT_TIMESTAMP
+                    ),
+                    resolved_at = NULL,
+                    closed_at = NULL
+                WHERE ticket_id = %s
+                """,
+                (update.status_id, ticket_id),
+            )
+
+        elif new_status_name == "Resolvido":
+            cursor.execute(
+                """
+                UPDATE tickets
+                SET
+                    status_id = %s,
+                    resolved_at = CURRENT_TIMESTAMP,
+                    closed_at = NULL
+                WHERE ticket_id = %s
+                """,
+                (update.status_id, ticket_id),
+            )
+
+        elif new_status_name == "Fechado":
+            cursor.execute(
+                """
+                UPDATE tickets
+                SET
+                    status_id = %s,
+                    closed_at = CURRENT_TIMESTAMP
+                WHERE ticket_id = %s
+                """,
+                (update.status_id, ticket_id),
+            )
+
+        elif new_status_name in active_statuses:
+            cursor.execute(
+                """
+                UPDATE tickets
+                SET
+                    status_id = %s,
+                    resolved_at = NULL,
+                    closed_at = NULL
+                WHERE ticket_id = %s
+                """,
+                (update.status_id, ticket_id),
+            )
+
+        else:
+            cursor.execute(
+                """
+                UPDATE tickets
+                SET status_id = %s
+                WHERE ticket_id = %s
+                """,
+                (update.status_id, ticket_id),
+            )
 
         cursor.execute(
             """
@@ -330,8 +398,8 @@ def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
             (
                 ticket_id,
                 update.changed_by,
-                current_ticket["status_name"],
-                new_status["status_name"],
+                old_status_name,
+                new_status_name,
             ),
         )
 
@@ -340,8 +408,8 @@ def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
         return {
             "message": "Status do chamado atualizado.",
             "ticket_id": ticket_id,
-            "old_status": current_ticket["status_name"],
-            "new_status": new_status["status_name"],
+            "old_status": old_status_name,
+            "new_status": new_status_name,
         }
 
     except mysql.connector.Error as error:
