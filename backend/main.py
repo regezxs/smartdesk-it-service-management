@@ -20,6 +20,45 @@ class TicketCreate(BaseModel):
     priority_id: int = Field(gt=0)
 
 
+class TicketStatusUpdate(BaseModel):
+    status_id: int = Field(gt=0)
+    changed_by: int = Field(gt=0)
+
+
+TICKET_SELECT = """
+    SELECT
+        t.ticket_id,
+        t.title,
+        t.description,
+        requester.full_name AS requester,
+        analyst.full_name AS assigned_to,
+        c.category_name AS category,
+        p.priority_name AS priority,
+        s.status_name AS status,
+        t.support_level,
+        t.created_at
+    FROM tickets t
+    INNER JOIN users requester
+        ON t.requester_id = requester.user_id
+    LEFT JOIN users analyst
+        ON t.assigned_to = analyst.user_id
+    INNER JOIN categories c
+        ON t.category_id = c.category_id
+    INNER JOIN priorities p
+        ON t.priority_id = p.priority_id
+    INNER JOIN ticket_status s
+        ON t.status_id = s.status_id
+"""
+
+
+def close_database_resources(cursor, connection):
+    if cursor is not None:
+        cursor.close()
+
+    if connection is not None and connection.is_connected():
+        connection.close()
+
+
 @app.get("/")
 def home():
     return {"message": "SmartDesk API está funcionando"}
@@ -38,32 +77,7 @@ def list_tickets():
     try:
         connection = get_connection()
         cursor = connection.cursor(dictionary=True)
-
-        cursor.execute("""
-            SELECT
-                t.ticket_id,
-                t.title,
-                t.description,
-                requester.full_name AS requester,
-                analyst.full_name AS assigned_to,
-                c.category_name AS category,
-                p.priority_name AS priority,
-                s.status_name AS status,
-                t.support_level,
-                t.created_at
-            FROM tickets t
-            INNER JOIN users requester
-                ON t.requester_id = requester.user_id
-            LEFT JOIN users analyst
-                ON t.assigned_to = analyst.user_id
-            INNER JOIN categories c
-                ON t.category_id = c.category_id
-            INNER JOIN priorities p
-                ON t.priority_id = p.priority_id
-            INNER JOIN ticket_status s
-                ON t.status_id = s.status_id
-            ORDER BY t.ticket_id
-        """)
+        cursor.execute(TICKET_SELECT + " ORDER BY t.ticket_id")
 
         tickets = cursor.fetchall()
 
@@ -79,10 +93,40 @@ def list_tickets():
         ) from error
 
     finally:
-        if cursor is not None:
-            cursor.close()
-        if connection is not None and connection.is_connected():
-            connection.close()
+        close_database_resources(cursor, connection)
+
+
+@app.get("/tickets/{ticket_id}")
+def get_ticket(ticket_id: int):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            TICKET_SELECT + " WHERE t.ticket_id = %s",
+            (ticket_id,),
+        )
+
+        ticket = cursor.fetchone()
+
+        if ticket is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Chamado não encontrado.",
+            )
+
+        return ticket
+
+    except mysql.connector.Error as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível consultar o chamado no banco de dados.",
+        ) from error
+
+    finally:
+        close_database_resources(cursor, connection)
 
 
 @app.post("/tickets", status_code=201)
@@ -142,13 +186,11 @@ def create_ticket(ticket: TicketCreate):
         ) from error
 
     finally:
-        if cursor is not None:
-            cursor.close()
-        if connection is not None and connection.is_connected():
-            connection.close()
+        close_database_resources(cursor, connection)
 
-@app.get("/tickets/{ticket_id}")
-def get_ticket(ticket_id: int):
+
+@app.patch("/tickets/{ticket_id}/status")
+def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
     connection = None
     cursor = None
 
@@ -158,51 +200,90 @@ def get_ticket(ticket_id: int):
 
         cursor.execute(
             """
-            SELECT
-                t.ticket_id,
-                t.title,
-                t.description,
-                requester.full_name AS requester,
-                analyst.full_name AS assigned_to,
-                c.category_name AS category,
-                p.priority_name AS priority,
-                s.status_name AS status,
-                t.support_level,
-                t.created_at
+            SELECT s.status_name
             FROM tickets t
-            INNER JOIN users requester
-                ON t.requester_id = requester.user_id
-            LEFT JOIN users analyst
-                ON t.assigned_to = analyst.user_id
-            INNER JOIN categories c
-                ON t.category_id = c.category_id
-            INNER JOIN priorities p
-                ON t.priority_id = p.priority_id
             INNER JOIN ticket_status s
                 ON t.status_id = s.status_id
             WHERE t.ticket_id = %s
             """,
             (ticket_id,),
         )
+        current_ticket = cursor.fetchone()
 
-        ticket = cursor.fetchone()
-
-        if ticket is None:
+        if current_ticket is None:
             raise HTTPException(
                 status_code=404,
                 detail="Chamado não encontrado.",
             )
 
-        return ticket
+        cursor.execute(
+            """
+            SELECT status_name
+            FROM ticket_status
+            WHERE status_id = %s
+            """,
+            (update.status_id,),
+        )
+        new_status = cursor.fetchone()
+
+        if new_status is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Status não encontrado.",
+            )
+
+        if current_ticket["status_name"] == new_status["status_name"]:
+            return {
+                "message": "O chamado já está com esse status.",
+                "ticket_id": ticket_id,
+                "status": new_status["status_name"],
+            }
+
+        cursor.execute(
+            """
+            UPDATE tickets
+            SET status_id = %s
+            WHERE ticket_id = %s
+            """,
+            (update.status_id, ticket_id),
+        )
+
+        cursor.execute(
+            """
+            INSERT INTO ticket_history (
+                ticket_id,
+                changed_by,
+                field_name,
+                old_value,
+                new_value
+            )
+            VALUES (%s, %s, 'status', %s, %s)
+            """,
+            (
+                ticket_id,
+                update.changed_by,
+                current_ticket["status_name"],
+                new_status["status_name"],
+            ),
+        )
+
+        connection.commit()
+
+        return {
+            "message": "Status do chamado atualizado.",
+            "ticket_id": ticket_id,
+            "old_status": current_ticket["status_name"],
+            "new_status": new_status["status_name"],
+        }
 
     except mysql.connector.Error as error:
+        if connection is not None:
+            connection.rollback()
+
         raise HTTPException(
-            status_code=500,
-            detail="Não foi possível consultar o chamado no banco de dados.",
+            status_code=400,
+            detail="Não foi possível atualizar o status. Confira os IDs informados.",
         ) from error
 
     finally:
-        if cursor is not None:
-            cursor.close()
-        if connection is not None and connection.is_connected():
-            connection.close()
+        close_database_resources(cursor, connection)
