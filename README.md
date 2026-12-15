@@ -120,3 +120,11 @@ O painel apresenta indicadores de chamados abertos, em atendimento e concluídos
 Os dados de demonstração são fictícios. O script `scripts/generate_demo_data.py` gera 300 chamados para análise.
 
 ![Dashboard SmartDesk](reports/dashboard_preview.png)
+
+## Funcionalidades
+
+- Abertura e consulta de chamados.
+- Atualização de status com registro no histórico.
+- Atribuição de chamados a analistas.
+- Busca por texto e filtros por status e prioridade na interface.
+- Análise de chamados e indicadores de SLA no Power BI.
