@@ -23,6 +23,12 @@ const formMessage = document.querySelector("#form-message");
 const listMessage = document.querySelector("#list-message");
 const submitButton = document.querySelector("#submit-button");
 const refreshButton = document.querySelector("#refresh-button");
+const searchInput = document.querySelector("#ticket-search");
+const statusFilter = document.querySelector("#ticket-status-filter");
+const priorityFilter = document.querySelector("#ticket-priority-filter");
+const clearFiltersButton = document.querySelector("#clear-ticket-filters");
+
+let allTickets = [];
 
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => {
@@ -62,114 +68,116 @@ function getHistoryAction(fieldName) {
     return "alterou o status";
 }
 
-async function loadTickets() {
-    listMessage.textContent = "Carregando chamados...";
-    ticketList.replaceChildren();
+function renderTickets() {
+    const searchTerm = searchInput.value
+        .trim()
+        .toLocaleLowerCase("pt-BR");
 
-    try {
-        const response = await fetch(`${API_BASE_URL}/tickets`);
+    const selectedStatus = statusFilter.value;
+    const selectedPriority = priorityFilter.value;
 
-        if (!response.ok) {
-            throw new Error("A API não conseguiu carregar os chamados.");
-        }
+    const filteredTickets = allTickets.filter((ticket) => {
+        const searchableText = [
+            ticket.ticket_id,
+            ticket.title,
+            ticket.description,
+            ticket.requester,
+            ticket.assigned_to || "Não atribuído",
+            ticket.category,
+        ]
+            .join(" ")
+            .toLocaleLowerCase("pt-BR");
 
-        const data = await response.json();
-        const tickets = data.tickets ?? [];
+        const matchesSearch = searchableText.includes(searchTerm);
+        const matchesStatus =
+            !selectedStatus || ticket.status === selectedStatus;
+        const matchesPriority =
+            !selectedPriority || ticket.priority === selectedPriority;
 
-        document.querySelector("#total-tickets").textContent =
-            data.total ?? 0;
+        return matchesSearch && matchesStatus && matchesPriority;
+    });
 
-        document.querySelector("#open-tickets").textContent =
-            tickets.filter(
-                (ticket) =>
-                    !["Fechado", "Cancelado", "Resolvido"].includes(
-                        ticket.status
-                    )
-            ).length;
+    if (filteredTickets.length === 0) {
+        listMessage.textContent = allTickets.length === 0
+            ? "Ainda não há chamados cadastrados."
+            : "Nenhum chamado encontrado com esses filtros.";
 
-        document.querySelector("#critical-tickets").textContent =
-            tickets.filter(
-                (ticket) => ticket.priority === "Crítica"
-            ).length;
+        ticketList.replaceChildren();
+        return;
+    }
 
-        if (tickets.length === 0) {
-            listMessage.textContent = "Ainda não há chamados cadastrados.";
-            return;
-        }
+    listMessage.textContent =
+        `Exibindo ${filteredTickets.length} de ${allTickets.length} chamados.`;
 
-        listMessage.textContent = "";
+    ticketList.innerHTML = filteredTickets.map((ticket) => {
+        const ticketId = Number(ticket.ticket_id);
 
-        ticketList.innerHTML = tickets.map((ticket) => {
-            const ticketId = Number(ticket.ticket_id);
+        const statusOptions = STATUS_OPTIONS.map((status) => `
+            <option
+                value="${status.id}"
+                ${status.id === getStatusId(ticket.status) ? "selected" : ""}
+            >
+                ${escapeHtml(status.name)}
+            </option>
+        `).join("");
 
-            const statusOptions = STATUS_OPTIONS.map((status) => `
+        const currentAnalyst = ANALYST_OPTIONS.find(
+            (analyst) => analyst.name === ticket.assigned_to
+        );
+
+        const analystOptions = `
+            <option
+                value=""
+                ${currentAnalyst ? "" : "selected"}
+                disabled
+            >
+                Selecione um analista
+            </option>
+            ${ANALYST_OPTIONS.map((analyst) => `
                 <option
-                    value="${status.id}"
-                    ${status.id === getStatusId(ticket.status) ? "selected" : ""}
+                    value="${analyst.id}"
+                    ${analyst.id === currentAnalyst?.id ? "selected" : ""}
                 >
-                    ${escapeHtml(status.name)}
+                    ${escapeHtml(analyst.name)} — ${escapeHtml(analyst.role)}
                 </option>
-            `).join("");
+            `).join("")}
+        `;
 
-            const currentAnalyst = ANALYST_OPTIONS.find(
-                (analyst) => analyst.name === ticket.assigned_to
-            );
-
-            const analystOptions = `
-                <option
-                    value=""
-                    ${currentAnalyst ? "" : "selected"}
-                    disabled
-                >
-                    Selecione um analista
-                </option>
-                ${ANALYST_OPTIONS.map((analyst) => `
-                    <option
-                        value="${analyst.id}"
-                        ${analyst.id === currentAnalyst?.id ? "selected" : ""}
-                    >
-                        ${escapeHtml(analyst.name)} — ${escapeHtml(analyst.role)}
-                    </option>
-                `).join("")}
-            `;
-
-            return `
-                <article class="ticket-card">
-                    <div class="ticket-card-top">
-                        <div>
-                            <p class="ticket-id">Chamado #${ticketId}</p>
-                            <h3>${escapeHtml(ticket.title)}</h3>
-                        </div>
-
-                        <span class="status-badge ${escapeHtml(
-                            getStatusClass(ticket.status)
-                        )}">
-                            ${escapeHtml(ticket.status)}
-                        </span>
+        return `
+            <article class="ticket-card">
+                <div class="ticket-card-top">
+                    <div>
+                        <p class="ticket-id">Chamado #${ticketId}</p>
+                        <h3>${escapeHtml(ticket.title)}</h3>
                     </div>
 
-                    <p class="ticket-description">
-                        ${escapeHtml(ticket.description)}
-                    </p>
+                    <span class="status-badge ${escapeHtml(
+                        getStatusClass(ticket.status)
+                    )}">
+                        ${escapeHtml(ticket.status)}
+                    </span>
+                </div>
 
-                    <p class="ticket-meta">
-                        ${escapeHtml(ticket.category)}
-                        · Prioridade ${escapeHtml(ticket.priority)}
-                        · Solicitante: ${escapeHtml(ticket.requester)}
-                        · Responsável: ${escapeHtml(
-                            ticket.assigned_to || "Não atribuído"
-                        )}
-                    </p>
+                <p class="ticket-description">
+                    ${escapeHtml(ticket.description)}
+                </p>
 
-                    <div class="ticket-actions">
-                        <label for="status-${ticketId}">
-                            Atualizar status
-                        </label>
+                <p class="ticket-meta">
+                    ${escapeHtml(ticket.category)}
+                    · Prioridade ${escapeHtml(ticket.priority)}
+                    · Solicitante: ${escapeHtml(ticket.requester)}
+                    · Responsável: ${escapeHtml(
+                        ticket.assigned_to || "Não atribuído"
+                    )}
+                </p>
 
-                        <select
-                            id="status-${ticketId}"
-                            class="status-select"
-                        >
+                <div class="ticket-actions">
+                    <label for="status-${ticketId}">
+                        Atualizar status
+                    </label>
+
+                    <div class="ticket-action-row">
+                        <select id="status-${ticketId}" class="status-select">
                             ${statusOptions}
                         </select>
 
@@ -181,12 +189,14 @@ async function loadTickets() {
                             Salvar status
                         </button>
                     </div>
+                </div>
 
-                    <div class="ticket-actions">
-                        <label for="analyst-${ticketId}">
-                            Atribuir responsável
-                        </label>
+                <div class="ticket-actions">
+                    <label for="analyst-${ticketId}">
+                        Atribuir responsável
+                    </label>
 
+                    <div class="ticket-action-row">
                         <select
                             id="analyst-${ticketId}"
                             class="status-select assignment-select"
@@ -202,23 +212,57 @@ async function loadTickets() {
                             Salvar responsável
                         </button>
                     </div>
+                </div>
 
-                    <button
-                        class="history-toggle-button"
-                        type="button"
-                        data-ticket-id="${ticketId}"
-                    >
-                        Ver histórico
-                    </button>
+                <button
+                    class="history-toggle-button"
+                    type="button"
+                    data-ticket-id="${ticketId}"
+                >
+                    Ver histórico
+                </button>
 
-                    <div
-                        class="history-content"
-                        id="history-${ticketId}"
-                        hidden
-                    ></div>
-                </article>
-            `;
-        }).join("");
+                <div
+                    class="history-content"
+                    id="history-${ticketId}"
+                    hidden
+                ></div>
+            </article>
+        `;
+    }).join("");
+}
+
+async function loadTickets() {
+    listMessage.textContent = "Carregando chamados...";
+    ticketList.replaceChildren();
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/tickets`);
+
+        if (!response.ok) {
+            throw new Error("A API não conseguiu carregar os chamados.");
+        }
+
+        const data = await response.json();
+        allTickets = data.tickets ?? [];
+
+        document.querySelector("#total-tickets").textContent =
+            data.total ?? allTickets.length;
+
+        document.querySelector("#open-tickets").textContent =
+            allTickets.filter(
+                (ticket) =>
+                    !["Fechado", "Cancelado", "Resolvido"].includes(
+                        ticket.status
+                    )
+            ).length;
+
+        document.querySelector("#critical-tickets").textContent =
+            allTickets.filter(
+                (ticket) => ticket.priority === "Crítica"
+            ).length;
+
+        renderTickets();
     } catch (error) {
         listMessage.textContent =
             "Não consegui acessar a API. Confira se o servidor está ligado.";
@@ -396,7 +440,7 @@ ticketList.addEventListener("click", async (event) => {
     }
 
     const ticketId = Number(statusButton.dataset.ticketId);
-    const select = document.querySelector(`#status-${ticketId}`);
+    const statusSelect = document.querySelector(`#status-${ticketId}`);
 
     statusButton.disabled = true;
     statusButton.textContent = "Salvando...";
@@ -410,7 +454,7 @@ ticketList.addEventListener("click", async (event) => {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                    status_id: Number(select.value),
+                    status_id: Number(statusSelect.value),
                     changed_by: DEMO_ANALYST_ID,
                 }),
             }
@@ -431,6 +475,17 @@ ticketList.addEventListener("click", async (event) => {
         statusButton.disabled = false;
         statusButton.textContent = "Salvar status";
     }
+});
+
+searchInput.addEventListener("input", renderTickets);
+statusFilter.addEventListener("change", renderTickets);
+priorityFilter.addEventListener("change", renderTickets);
+
+clearFiltersButton.addEventListener("click", () => {
+    searchInput.value = "";
+    statusFilter.value = "";
+    priorityFilter.value = "";
+    renderTickets();
 });
 
 refreshButton.addEventListener("click", loadTickets);

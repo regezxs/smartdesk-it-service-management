@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#102a43">
     <title>SmartDesk | Central de chamados</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="js/script.js" defer></script>
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="#">
-            <span class="brand-icon">S</span>
+        <a class="brand" href="#" aria-label="SmartDesk página inicial">
+            <span class="brand-icon" aria-hidden="true">S</span>
             <span>SmartDesk</span>
         </a>
         <span class="topbar-label">Central de suporte de TI</span>
@@ -21,7 +22,9 @@
             <div>
                 <p class="eyebrow">SERVICE DESK</p>
                 <h1>Olá! Como podemos ajudar?</h1>
-                <p class="subtitle">Abra um chamado ou acompanhe as solicitações da equipe.</p>
+                <p class="subtitle">
+                    Abra um chamado ou acompanhe as solicitações da equipe.
+                </p>
             </div>
             <span class="welcome-icon" aria-hidden="true">✦</span>
         </section>
@@ -31,10 +34,12 @@
                 <span class="metric-label">Todos os chamados</span>
                 <strong id="total-tickets">—</strong>
             </article>
+
             <article class="metric-card">
                 <span class="metric-label">Chamados ativos</span>
                 <strong id="open-tickets">—</strong>
             </article>
+
             <article class="metric-card">
                 <span class="metric-label">Prioridade crítica</span>
                 <strong id="critical-tickets">—</strong>
@@ -121,18 +126,75 @@
                         <p class="eyebrow">ACOMPANHAMENTO</p>
                         <h2>Chamados recentes</h2>
                     </div>
+
                     <button id="refresh-button" class="refresh-button" type="button">
                         Atualizar
                     </button>
                 </div>
 
-                <p id="list-message" class="list-message">Carregando chamados...</p>
+                <div class="ticket-filters">
+                    <div>
+                        <label for="ticket-search">Buscar chamado</label>
+                        <input
+                            id="ticket-search"
+                            type="search"
+                            placeholder="Título, solicitante ou categoria"
+                        >
+                    </div>
+
+                    <div class="form-row">
+                        <div>
+                            <label for="ticket-status-filter">Status</label>
+                            <select
+                                id="ticket-status-filter"
+                                class="status-select"
+                            >
+                                <option value="">Todos os status</option>
+                                <option value="Aberto">Aberto</option>
+                                <option value="Em atendimento">Em atendimento</option>
+                                <option value="Aguardando usuário">
+                                    Aguardando usuário
+                                </option>
+                                <option value="Escalado">Escalado</option>
+                                <option value="Resolvido">Resolvido</option>
+                                <option value="Fechado">Fechado</option>
+                                <option value="Cancelado">Cancelado</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="ticket-priority-filter">Prioridade</label>
+                            <select
+                                id="ticket-priority-filter"
+                                class="status-select"
+                            >
+                                <option value="">Todas as prioridades</option>
+                                <option value="Baixa">Baixa</option>
+                                <option value="Média">Média</option>
+                                <option value="Alta">Alta</option>
+                                <option value="Crítica">Crítica</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button
+                        id="clear-ticket-filters"
+                        class="clear-filters-button"
+                        type="button"
+                    >
+                        Limpar filtros
+                    </button>
+                </div>
+
+                <p id="list-message" class="list-message" role="status">
+                    Carregando chamados...
+                </p>
                 <div id="ticket-list" class="ticket-list"></div>
             </section>
         </div>
     </main>
 
-    <footer>
+    <footer class="footer">
         <p>SmartDesk · Projeto de gerenciamento de chamados de TI</p>
     </footer>
 </body>
