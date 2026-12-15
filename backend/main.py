@@ -36,6 +36,10 @@ class TicketStatusUpdate(BaseModel):
     status_id: int = Field(gt=0)
     changed_by: int = Field(gt=0)
 
+class TicketAssignment(BaseModel):
+    analyst_id: int = Field(gt=0)
+    changed_by: int = Field(gt=0)
+
 
 TICKET_SELECT = """
     SELECT
@@ -419,6 +423,118 @@ def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
         raise HTTPException(
             status_code=400,
             detail="Não foi possível atualizar o status. Confira os IDs informados.",
+        ) from error
+
+    finally:
+        close_database_resources(cursor, connection)
+
+@app.patch("/tickets/{ticket_id}/assignment")
+def assign_ticket(ticket_id: int, assignment: TicketAssignment):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT t.assigned_to, u.full_name AS old_assignee
+            FROM tickets t
+            LEFT JOIN users u
+                ON t.assigned_to = u.user_id
+            WHERE t.ticket_id = %s
+            """,
+            (ticket_id,),
+        )
+        ticket = cursor.fetchone()
+
+        if ticket is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Chamado não encontrado.",
+            )
+
+        cursor.execute(
+            """
+            SELECT u.full_name
+            FROM users u
+            INNER JOIN roles r
+                ON u.role_id = r.role_id
+            WHERE u.user_id = %s
+              AND u.is_active = TRUE
+              AND r.role_name IN ('Analista N1', 'Analista N2', 'Analista N3')
+            """,
+            (assignment.analyst_id,),
+        )
+        analyst = cursor.fetchone()
+
+        if analyst is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analista ativo não encontrado.",
+            )
+
+        cursor.execute(
+            "SELECT user_id FROM users WHERE user_id = %s",
+            (assignment.changed_by,),
+        )
+        if cursor.fetchone() is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Usuário responsável pela alteração não encontrado.",
+            )
+
+        if ticket["assigned_to"] == assignment.analyst_id:
+            return {
+                "message": "O chamado já está atribuído a esse analista.",
+                "ticket_id": ticket_id,
+                "assigned_to": analyst["full_name"],
+            }
+
+        old_assignee = ticket["old_assignee"] or "Não atribuído"
+        new_assignee = analyst["full_name"]
+
+        cursor.execute(
+            "UPDATE tickets SET assigned_to = %s WHERE ticket_id = %s",
+            (assignment.analyst_id, ticket_id),
+        )
+
+        cursor.execute(
+            """
+            INSERT INTO ticket_history (
+                ticket_id,
+                changed_by,
+                field_name,
+                old_value,
+                new_value
+            )
+            VALUES (%s, %s, 'assigned_to', %s, %s)
+            """,
+            (
+                ticket_id,
+                assignment.changed_by,
+                old_assignee,
+                new_assignee,
+            ),
+        )
+
+        connection.commit()
+
+        return {
+            "message": "Chamado atribuído com sucesso.",
+            "ticket_id": ticket_id,
+            "old_assignee": old_assignee,
+            "assigned_to": new_assignee,
+        }
+
+    except mysql.connector.Error as error:
+        if connection is not None:
+            connection.rollback()
+
+        raise HTTPException(
+            status_code=400,
+            detail="Não foi possível atribuir o chamado.",
         ) from error
 
     finally:
