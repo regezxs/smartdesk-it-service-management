@@ -111,3 +111,10 @@ O projeto ainda não tem autenticação. Por isso, a interface usa o identificad
 - Calcular indicadores de SLA com datas de resposta e resolução.
 - Expandir a análise dos dados e criar um dashboard gerencial.
 
+## Dashboard de Chamados e SLA
+
+Relatório interativo desenvolvido no Power BI: `reports/smartdesk_dashboard.pbix`.
+
+O painel apresenta indicadores de chamados abertos, em atendimento e concluídos, além do cumprimento dos SLAs de resposta e resolução. Também permite analisar os chamados por status, prioridade, categoria e mês, com filtros por período e prioridade.
+
+Os dados de demonstração são fictícios. O script `scripts/generate_demo_data.py` gera 300 chamados para análise.
