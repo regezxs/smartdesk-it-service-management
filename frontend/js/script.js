@@ -11,6 +11,12 @@ const STATUS_OPTIONS = [
     { id: 7, name: "Cancelado" },
 ];
 
+const ANALYST_OPTIONS = [
+    { id: 3, name: "Bruna Costa", role: "Analista N1" },
+    { id: 4, name: "Diego Almeida", role: "Analista N2" },
+    { id: 5, name: "Marina Ferreira", role: "Analista N3" },
+];
+
 const ticketForm = document.querySelector("#ticket-form");
 const ticketList = document.querySelector("#ticket-list");
 const formMessage = document.querySelector("#form-message");
@@ -46,6 +52,14 @@ function getStatusId(statusName) {
     );
 
     return status ? status.id : 1;
+}
+
+function getHistoryAction(fieldName) {
+    if (fieldName === "assigned_to") {
+        return "alterou o responsável";
+    }
+
+    return "alterou o status";
 }
 
 async function loadTickets() {
@@ -97,6 +111,28 @@ async function loadTickets() {
                 </option>
             `).join("");
 
+            const currentAnalyst = ANALYST_OPTIONS.find(
+                (analyst) => analyst.name === ticket.assigned_to
+            );
+
+            const analystOptions = `
+                <option
+                    value=""
+                    ${currentAnalyst ? "" : "selected"}
+                    disabled
+                >
+                    Selecione um analista
+                </option>
+                ${ANALYST_OPTIONS.map((analyst) => `
+                    <option
+                        value="${analyst.id}"
+                        ${analyst.id === currentAnalyst?.id ? "selected" : ""}
+                    >
+                        ${escapeHtml(analyst.name)} — ${escapeHtml(analyst.role)}
+                    </option>
+                `).join("")}
+            `;
+
             return `
                 <article class="ticket-card">
                     <div class="ticket-card-top">
@@ -120,6 +156,9 @@ async function loadTickets() {
                         ${escapeHtml(ticket.category)}
                         · Prioridade ${escapeHtml(ticket.priority)}
                         · Solicitante: ${escapeHtml(ticket.requester)}
+                        · Responsável: ${escapeHtml(
+                            ticket.assigned_to || "Não atribuído"
+                        )}
                     </p>
 
                     <div class="ticket-actions">
@@ -140,6 +179,27 @@ async function loadTickets() {
                             data-ticket-id="${ticketId}"
                         >
                             Salvar status
+                        </button>
+                    </div>
+
+                    <div class="ticket-actions">
+                        <label for="analyst-${ticketId}">
+                            Atribuir responsável
+                        </label>
+
+                        <select
+                            id="analyst-${ticketId}"
+                            class="status-select assignment-select"
+                        >
+                            ${analystOptions}
+                        </select>
+
+                        <button
+                            class="status-update-button assignment-update-button"
+                            type="button"
+                            data-ticket-id="${ticketId}"
+                        >
+                            Salvar responsável
                         </button>
                     </div>
 
@@ -247,14 +307,16 @@ ticketList.addEventListener("click", async (event) => {
                 );
             }
 
-            if (data.history.length === 0) {
+            const history = data.history ?? [];
+
+            if (history.length === 0) {
                 historyPanel.textContent =
                     "Este chamado ainda não tem alterações.";
             } else {
-                historyPanel.innerHTML = data.history.map((entry) => `
+                historyPanel.innerHTML = history.map((entry) => `
                     <p class="history-entry">
                         <strong>${escapeHtml(entry.changed_by)}</strong>
-                        alterou o status de
+                        ${getHistoryAction(entry.field_name)} de
                         <strong>${escapeHtml(entry.old_value)}</strong>
                         para
                         <strong>${escapeHtml(entry.new_value)}</strong>
@@ -269,6 +331,59 @@ ticketList.addEventListener("click", async (event) => {
             historyPanel.dataset.loaded = "true";
         } catch (error) {
             historyPanel.textContent = error.message;
+        }
+
+        return;
+    }
+
+    const assignmentButton = event.target.closest(
+        ".assignment-update-button"
+    );
+
+    if (assignmentButton) {
+        const ticketId = Number(assignmentButton.dataset.ticketId);
+        const analystSelect = document.querySelector(`#analyst-${ticketId}`);
+
+        if (!analystSelect.value) {
+            listMessage.textContent = "Selecione um analista.";
+            return;
+        }
+
+        assignmentButton.disabled = true;
+        assignmentButton.textContent = "Salvando...";
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/tickets/${ticketId}/assignment`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        analyst_id: Number(analystSelect.value),
+                        changed_by: DEMO_ANALYST_ID,
+                    }),
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail || "Não foi possível atribuir o chamado."
+                );
+            }
+
+            await loadTickets();
+            listMessage.textContent = result.message;
+        } catch (error) {
+            listMessage.textContent = error.message;
+        } finally {
+            if (assignmentButton.isConnected) {
+                assignmentButton.disabled = false;
+                assignmentButton.textContent = "Salvar responsável";
+            }
         }
 
         return;
