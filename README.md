@@ -118,3 +118,5 @@ Relatório interativo desenvolvido no Power BI: `reports/smartdesk_dashboard.pbi
 O painel apresenta indicadores de chamados abertos, em atendimento e concluídos, além do cumprimento dos SLAs de resposta e resolução. Também permite analisar os chamados por status, prioridade, categoria e mês, com filtros por período e prioridade.
 
 Os dados de demonstração são fictícios. O script `scripts/generate_demo_data.py` gera 300 chamados para análise.
+
+![Dashboard SmartDesk](reports/dashboard_preview.png)
