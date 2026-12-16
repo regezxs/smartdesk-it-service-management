@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "https://smartdesk-it-service-management-production.up.railway.app";
 const TOKEN_STORAGE_KEY = "smartdesk_access_token";
 
 const STATUS_OPTIONS = [
