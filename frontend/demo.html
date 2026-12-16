@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#102a43">
+    <title>SmartDesk | Demonstração para visitantes</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="index.html" aria-label="Voltar ao SmartDesk">
+            <span class="brand-icon" aria-hidden="true">S</span>
+            <span>SmartDesk</span>
+        </a>
+        <span class="topbar-label">Demonstração para visitantes</span>
+    </header>
+
+    <main class="container">
+        <section class="welcome">
+            <div>
+                <p class="eyebrow">MODO VISITANTE · SOMENTE LEITURA</p>
+                <h1>Conheça o SmartDesk</h1>
+                <p class="subtitle">Explore uma amostra de chamados fictícios. Esta demonstração não altera o banco de dados.</p>
+            </div>
+            <a class="refresh-button" href="index.html" style="display:inline-block;text-align:center;text-decoration:none;">Voltar ao login</a>
+        </section>
+
+        <section class="metrics" aria-label="Resumo dos chamados de demonstração">
+            <article class="metric-card">
+                <span class="metric-label">Chamados na demonstração</span>
+                <strong>5</strong>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Chamados ativos</span>
+                <strong>5</strong>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Prioridade crítica</span>
+                <strong>1</strong>
+            </article>
+        </section>
+
+        <section class="panel tickets-panel" aria-labelledby="demo-tickets-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">ACOMPANHAMENTO</p>
+                    <h2 id="demo-tickets-heading">Chamados recentes</h2>
+                </div>
+            </div>
+            <p class="list-message">A lista abaixo é estática e apenas ilustrativa.</p>
+            <div class="ticket-list">
+                <article class="ticket-card">
+                    <div class="ticket-card-top">
+                        <div><p class="ticket-id">Chamado #1</p><h3>Pedidos pagos não aparecem no ERP</h3></div>
+                        <span class="status-badge em-atendimento">Em atendimento</span>
+                    </div>
+                    <p class="ticket-description">O pedido consta como pago na loja, mas ainda não foi integrado ao ERP.</p>
+                    <p class="ticket-meta">Integração API · Prioridade Alta · Solicitante: Camila Nogueira · Responsável: Bruna Costa · N1</p>
+                </article>
+                <article class="ticket-card">
+                    <div class="ticket-card-top">
+                        <div><p class="ticket-id">Chamado #2</p><h3>Divergência de estoque entre sistemas</h3></div>
+                        <span class="status-badge escalado">Escalado</span>
+                    </div>
+                    <p class="ticket-description">O saldo exibido no marketplace não corresponde ao estoque registrado no ERP.</p>
+                    <p class="ticket-meta">Estoque · Prioridade Média · Solicitante: Rafael Martins · Responsável: Diego Almeida · N2</p>
+                </article>
+                <article class="ticket-card">
+                    <div class="ticket-card-top">
+                        <div><p class="ticket-id">Chamado #3</p><h3>Falha na emissão de notas fiscais</h3></div>
+                        <span class="status-badge aberto">Aberto</span>
+                    </div>
+                    <p class="ticket-description">A emissão da nota retorna erro após a finalização do pedido.</p>
+                    <p class="ticket-meta">Faturamento · Prioridade Crítica · Solicitante: Camila Nogueira · Responsável: Diego Almeida · N2</p>
+                </article>
+                <article class="ticket-card">
+                    <div class="ticket-card-top">
+                        <div><p class="ticket-id">Chamado #4</p><h3>Conexão instável no setor de logística</h3></div>
+                        <span class="status-badge aguardando-usuario">Aguardando usuário</span>
+                    </div>
+                    <p class="ticket-description">As conexões com o sistema oscilam durante a separação dos pedidos.</p>
+                    <p class="ticket-meta">Redes · Prioridade Baixa · Solicitante: Rafael Martins · Responsável: Bruna Costa · N1</p>
+                </article>
+                <article class="ticket-card">
+                    <div class="ticket-card-top">
+                        <div><p class="ticket-id">Chamado #5</p><h3>Solicitação de acesso ao sistema de pedidos</h3></div>
+                        <span class="status-badge aberto">Aberto</span>
+                    </div>
+                    <p class="ticket-description">Uma pessoa recém-integrada à equipe precisa de acesso ao sistema de pedidos.</p>
+                    <p class="ticket-meta">Acesso · Prioridade Média · Solicitante: Camila Nogueira · Não atribuído · N1</p>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>SmartDesk · Demonstração com dados fictícios</p>
+    </footer>
+</body>
+</html>
