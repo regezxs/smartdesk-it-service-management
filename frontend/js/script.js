@@ -1,5 +1,5 @@
 const API_BASE_URL = "http://127.0.0.1:8000";
-const DEMO_ANALYST_ID = 3;
+const TOKEN_STORAGE_KEY = "smartdesk_access_token";
 
 const STATUS_OPTIONS = [
     { id: 1, name: "Aberto" },
@@ -17,6 +17,17 @@ const ANALYST_OPTIONS = [
     { id: 5, name: "Marina Ferreira", role: "Analista N3" },
 ];
 
+const loginPanel = document.querySelector("#login-panel");
+const loginForm = document.querySelector("#login-form");
+const loginEmail = document.querySelector("#login-email");
+const loginPassword = document.querySelector("#login-password");
+const loginMessage = document.querySelector("#login-message");
+const loginButton = document.querySelector("#login-button");
+const appShell = document.querySelector("#app-shell");
+const sessionActions = document.querySelector("#session-actions");
+const currentUserLabel = document.querySelector("#current-user-label");
+const logoutButton = document.querySelector("#logout-button");
+
 const ticketForm = document.querySelector("#ticket-form");
 const ticketList = document.querySelector("#ticket-list");
 const formMessage = document.querySelector("#form-message");
@@ -28,6 +39,8 @@ const statusFilter = document.querySelector("#ticket-status-filter");
 const priorityFilter = document.querySelector("#ticket-priority-filter");
 const clearFiltersButton = document.querySelector("#clear-ticket-filters");
 
+let accessToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+let currentUser = null;
 let allTickets = [];
 
 function escapeHtml(value) {
@@ -61,11 +74,59 @@ function getStatusId(statusName) {
 }
 
 function getHistoryAction(fieldName) {
-    if (fieldName === "assigned_to") {
-        return "alterou o responsável";
+    return fieldName === "assigned_to"
+        ? "alterou o responsável"
+        : "alterou o status";
+}
+
+function logout(message = "") {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    accessToken = null;
+    currentUser = null;
+    allTickets = [];
+
+    loginPanel.hidden = false;
+    appShell.hidden = true;
+    sessionActions.hidden = true;
+    loginPassword.value = "";
+    loginMessage.textContent = message;
+    loginMessage.className = "form-message";
+}
+
+async function apiFetch(path, options = {}) {
+    const headers = new Headers(options.headers || {});
+
+    if (accessToken) {
+        headers.set("Authorization", `Bearer ${accessToken}`);
     }
 
-    return "alterou o status";
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+        ...options,
+        headers,
+    });
+
+    if (response.status === 401) {
+        logout("Sua sessão expirou. Entre novamente.");
+        throw new Error("Sessão expirada.");
+    }
+
+    return response;
+}
+
+async function readResponse(response) {
+    return response.json().catch(() => ({}));
+}
+
+function canManageTickets() {
+    const role = currentUser?.role_name ?? currentUser?.role ?? "";
+
+    return [
+        "Administrador",
+        "Gestor",
+        "Analista N1",
+        "Analista N2",
+        "Analista N3",
+    ].includes(role);
 }
 
 function renderTickets() {
@@ -88,13 +149,11 @@ function renderTickets() {
             .join(" ")
             .toLocaleLowerCase("pt-BR");
 
-        const matchesSearch = searchableText.includes(searchTerm);
-        const matchesStatus =
-            !selectedStatus || ticket.status === selectedStatus;
-        const matchesPriority =
-            !selectedPriority || ticket.priority === selectedPriority;
-
-        return matchesSearch && matchesStatus && matchesPriority;
+        return (
+            searchableText.includes(searchTerm) &&
+            (!selectedStatus || ticket.status === selectedStatus) &&
+            (!selectedPriority || ticket.priority === selectedPriority)
+        );
     });
 
     if (filteredTickets.length === 0) {
@@ -108,6 +167,8 @@ function renderTickets() {
 
     listMessage.textContent =
         `Exibindo ${filteredTickets.length} de ${allTickets.length} chamados.`;
+
+    const managementControls = canManageTickets();
 
     ticketList.innerHTML = filteredTickets.map((ticket) => {
         const ticketId = Number(ticket.ticket_id);
@@ -126,11 +187,7 @@ function renderTickets() {
         );
 
         const analystOptions = `
-            <option
-                value=""
-                ${currentAnalyst ? "" : "selected"}
-                disabled
-            >
+            <option value="" ${currentAnalyst ? "" : "selected"} disabled>
                 Selecione um analista
             </option>
             ${ANALYST_OPTIONS.map((analyst) => `
@@ -143,6 +200,43 @@ function renderTickets() {
             `).join("")}
         `;
 
+        const actionControls = managementControls ? `
+            <div class="ticket-actions">
+                <label for="status-${ticketId}">Atualizar status</label>
+                <div class="ticket-action-row">
+                    <select id="status-${ticketId}" class="status-select">
+                        ${statusOptions}
+                    </select>
+                    <button
+                        class="status-update-button"
+                        type="button"
+                        data-ticket-id="${ticketId}"
+                    >
+                        Salvar status
+                    </button>
+                </div>
+            </div>
+
+            <div class="ticket-actions">
+                <label for="analyst-${ticketId}">Atribuir responsável</label>
+                <div class="ticket-action-row">
+                    <select
+                        id="analyst-${ticketId}"
+                        class="status-select assignment-select"
+                    >
+                        ${analystOptions}
+                    </select>
+                    <button
+                        class="status-update-button assignment-update-button"
+                        type="button"
+                        data-ticket-id="${ticketId}"
+                    >
+                        Salvar responsável
+                    </button>
+                </div>
+            </div>
+        ` : "";
+
         return `
             <article class="ticket-card">
                 <div class="ticket-card-top">
@@ -150,7 +244,6 @@ function renderTickets() {
                         <p class="ticket-id">Chamado #${ticketId}</p>
                         <h3>${escapeHtml(ticket.title)}</h3>
                     </div>
-
                     <span class="status-badge ${escapeHtml(
                         getStatusClass(ticket.status)
                     )}">
@@ -171,48 +264,7 @@ function renderTickets() {
                     )}
                 </p>
 
-                <div class="ticket-actions">
-                    <label for="status-${ticketId}">
-                        Atualizar status
-                    </label>
-
-                    <div class="ticket-action-row">
-                        <select id="status-${ticketId}" class="status-select">
-                            ${statusOptions}
-                        </select>
-
-                        <button
-                            class="status-update-button"
-                            type="button"
-                            data-ticket-id="${ticketId}"
-                        >
-                            Salvar status
-                        </button>
-                    </div>
-                </div>
-
-                <div class="ticket-actions">
-                    <label for="analyst-${ticketId}">
-                        Atribuir responsável
-                    </label>
-
-                    <div class="ticket-action-row">
-                        <select
-                            id="analyst-${ticketId}"
-                            class="status-select assignment-select"
-                        >
-                            ${analystOptions}
-                        </select>
-
-                        <button
-                            class="status-update-button assignment-update-button"
-                            type="button"
-                            data-ticket-id="${ticketId}"
-                        >
-                            Salvar responsável
-                        </button>
-                    </div>
-                </div>
+                ${actionControls}
 
                 <button
                     class="history-toggle-button"
@@ -237,13 +289,13 @@ async function loadTickets() {
     ticketList.replaceChildren();
 
     try {
-        const response = await fetch(`${API_BASE_URL}/tickets`);
+        const response = await apiFetch("/tickets");
+        const data = await readResponse(response);
 
         if (!response.ok) {
-            throw new Error("A API não conseguiu carregar os chamados.");
+            throw new Error(data.detail || "Não foi possível carregar os chamados.");
         }
 
-        const data = await response.json();
         allTickets = data.tickets ?? [];
 
         document.querySelector("#total-tickets").textContent =
@@ -252,23 +304,88 @@ async function loadTickets() {
         document.querySelector("#open-tickets").textContent =
             allTickets.filter(
                 (ticket) =>
-                    !["Fechado", "Cancelado", "Resolvido"].includes(
-                        ticket.status
-                    )
+                    !["Fechado", "Cancelado", "Resolvido"].includes(ticket.status)
             ).length;
 
         document.querySelector("#critical-tickets").textContent =
-            allTickets.filter(
-                (ticket) => ticket.priority === "Crítica"
-            ).length;
+            allTickets.filter((ticket) => ticket.priority === "Crítica").length;
 
         renderTickets();
     } catch (error) {
-        listMessage.textContent =
-            "Não consegui acessar a API. Confira se o servidor está ligado.";
-        console.error(error);
+        if (accessToken) {
+            listMessage.textContent =
+                error.message || "Não consegui carregar os chamados.";
+        }
     }
 }
+
+async function openAppWithToken() {
+    const response = await apiFetch("/users/me");
+    const user = await readResponse(response);
+
+    if (!response.ok) {
+        throw new Error(
+            user.detail || "Não consegui carregar os dados da sua conta."
+        );
+    }
+
+    currentUser = user;
+    currentUserLabel.textContent =
+        `${user.full_name} · ${user.role_name}`;
+
+    loginPanel.hidden = true;
+    appShell.hidden = false;
+    sessionActions.hidden = false;
+
+    await loadTickets();
+}
+
+loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    loginMessage.textContent = "";
+    loginMessage.className = "form-message";
+    loginButton.disabled = true;
+    loginButton.textContent = "Entrando...";
+
+    const body = new URLSearchParams();
+    body.set("grant_type", "password");
+    body.set("username", loginEmail.value.trim());
+    body.set("password", loginPassword.value);
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/token`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body,
+        });
+
+        const result = await readResponse(response);
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "E-mail ou senha inválidos."
+            );
+        }
+
+        accessToken = result.access_token;
+        sessionStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+
+        await openAppWithToken();
+        loginPassword.value = "";
+    } catch (error) {
+        logout(error.message || "Não foi possível entrar.");
+    } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "Entrar";
+    }
+});
+
+logoutButton.addEventListener("click", () => {
+    logout("Você saiu da sua conta.");
+});
 
 ticketForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -279,25 +396,21 @@ ticketForm.addEventListener("submit", async (event) => {
     submitButton.textContent = "Enviando...";
 
     const formData = new FormData(ticketForm);
-
     const ticket = {
         title: formData.get("title").trim(),
         description: formData.get("description").trim(),
-        requester_id: Number(formData.get("requester_id")),
         category_id: Number(formData.get("category_id")),
         priority_id: Number(formData.get("priority_id")),
     };
 
     try {
-        const response = await fetch(`${API_BASE_URL}/tickets`, {
+        const response = await apiFetch("/tickets", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(ticket),
         });
 
-        const result = await response.json();
+        const result = await readResponse(response);
 
         if (!response.ok) {
             throw new Error(
@@ -340,10 +453,10 @@ ticketList.addEventListener("click", async (event) => {
         historyPanel.textContent = "Carregando histórico...";
 
         try {
-            const response = await fetch(
-                `${API_BASE_URL}/tickets/${ticketId}/history`
+            const response = await apiFetch(
+                `/tickets/${ticketId}/history`
             );
-            const data = await response.json();
+            const data = await readResponse(response);
 
             if (!response.ok) {
                 throw new Error(
@@ -353,11 +466,9 @@ ticketList.addEventListener("click", async (event) => {
 
             const history = data.history ?? [];
 
-            if (history.length === 0) {
-                historyPanel.textContent =
-                    "Este chamado ainda não tem alterações.";
-            } else {
-                historyPanel.innerHTML = history.map((entry) => `
+            historyPanel.innerHTML = history.length === 0
+                ? "Este chamado ainda não tem alterações."
+                : history.map((entry) => `
                     <p class="history-entry">
                         <strong>${escapeHtml(entry.changed_by)}</strong>
                         ${getHistoryAction(entry.field_name)} de
@@ -370,7 +481,6 @@ ticketList.addEventListener("click", async (event) => {
                         </small>
                     </p>
                 `).join("");
-            }
 
             historyPanel.dataset.loaded = "true";
         } catch (error) {
@@ -397,21 +507,18 @@ ticketList.addEventListener("click", async (event) => {
         assignmentButton.textContent = "Salvando...";
 
         try {
-            const response = await fetch(
-                `${API_BASE_URL}/tickets/${ticketId}/assignment`,
+            const response = await apiFetch(
+                `/tickets/${ticketId}/assignment`,
                 {
                     method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
+                    headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         analyst_id: Number(analystSelect.value),
-                        changed_by: DEMO_ANALYST_ID,
                     }),
                 }
             );
 
-            const result = await response.json();
+            const result = await readResponse(response);
 
             if (!response.ok) {
                 throw new Error(
@@ -423,11 +530,6 @@ ticketList.addEventListener("click", async (event) => {
             listMessage.textContent = result.message;
         } catch (error) {
             listMessage.textContent = error.message;
-        } finally {
-            if (assignmentButton.isConnected) {
-                assignmentButton.disabled = false;
-                assignmentButton.textContent = "Salvar responsável";
-            }
         }
 
         return;
@@ -446,21 +548,18 @@ ticketList.addEventListener("click", async (event) => {
     statusButton.textContent = "Salvando...";
 
     try {
-        const response = await fetch(
-            `${API_BASE_URL}/tickets/${ticketId}/status`,
+        const response = await apiFetch(
+            `/tickets/${ticketId}/status`,
             {
                 method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     status_id: Number(statusSelect.value),
-                    changed_by: DEMO_ANALYST_ID,
                 }),
             }
         );
 
-        const result = await response.json();
+        const result = await readResponse(response);
 
         if (!response.ok) {
             throw new Error(
@@ -490,4 +589,17 @@ clearFiltersButton.addEventListener("click", () => {
 
 refreshButton.addEventListener("click", loadTickets);
 
-loadTickets();
+async function initializeApp() {
+    if (!accessToken) {
+        logout();
+        return;
+    }
+
+    try {
+        await openAppWithToken();
+    } catch (error) {
+        logout("Entre novamente para continuar.");
+    }
+}
+
+initializeApp();

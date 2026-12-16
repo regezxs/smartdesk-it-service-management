@@ -569,3 +569,36 @@ select:focus {
         flex-direction: column;
     }
 }
+[hidden] {
+    display: none !important;
+}
+
+.auth-panel {
+    width: min(100%, 480px);
+    margin: 48px auto;
+}
+
+.session-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#current-user-label {
+    color: inherit;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 600px) {
+    .session-actions {
+        align-items: flex-end;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    #current-user-label {
+        max-width: 160px;
+        overflow-wrap: anywhere;
+        text-align: right;
+    }
+}

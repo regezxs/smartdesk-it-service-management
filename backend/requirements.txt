@@ -2,3 +2,9 @@ fastapi==0.168.0
 uvicorn==0.56.0
 mysql-connector-python==26.10.0
 python-dotenv==1.2.4
+pwdlib[argon2]
+pyjwt
+python-multipart
+pwdlib[argon2]
+pyjwt
+python-multipart

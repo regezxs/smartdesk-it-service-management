@@ -14,183 +14,215 @@
             <span class="brand-icon" aria-hidden="true">S</span>
             <span>SmartDesk</span>
         </a>
+
         <span class="topbar-label">Central de suporte de TI</span>
+
+        <div id="session-actions" class="session-actions" hidden>
+            <span id="current-user-label"></span>
+            <button id="logout-button" class="refresh-button" type="button">
+                Sair
+            </button>
+        </div>
     </header>
 
     <main class="container">
-        <section class="welcome">
-            <div>
-                <p class="eyebrow">SERVICE DESK</p>
-                <h1>Olá! Como podemos ajudar?</h1>
-                <p class="subtitle">
-                    Abra um chamado ou acompanhe as solicitações da equipe.
-                </p>
+        <section id="login-panel" class="panel form-panel auth-panel">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">ACESSO SEGURO</p>
+                    <h1>Entrar no SmartDesk</h1>
+                </div>
             </div>
-            <span class="welcome-icon" aria-hidden="true">✦</span>
+
+            <form id="login-form">
+                <label for="login-email">E-mail</label>
+                <input
+                    id="login-email"
+                    name="email"
+                    type="email"
+                    autocomplete="username"
+                    placeholder="seu.email@example.com"
+                    required
+                >
+
+                <label for="login-password">Senha</label>
+                <input
+                    id="login-password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <p id="login-message" class="form-message" role="status"></p>
+
+                <button id="login-button" class="primary-button" type="submit">
+                    Entrar
+                </button>
+            </form>
         </section>
 
-        <section class="metrics" aria-label="Resumo dos chamados">
-            <article class="metric-card">
-                <span class="metric-label">Todos os chamados</span>
-                <strong id="total-tickets">—</strong>
-            </article>
-
-            <article class="metric-card">
-                <span class="metric-label">Chamados ativos</span>
-                <strong id="open-tickets">—</strong>
-            </article>
-
-            <article class="metric-card">
-                <span class="metric-label">Prioridade crítica</span>
-                <strong id="critical-tickets">—</strong>
-            </article>
-        </section>
-
-        <div class="content-grid">
-            <section class="panel form-panel">
-                <div class="section-heading">
-                    <div>
-                        <p class="eyebrow">NOVA SOLICITAÇÃO</p>
-                        <h2>Abrir chamado</h2>
-                    </div>
-                    <span class="heading-icon" aria-hidden="true">＋</span>
+        <div id="app-shell" hidden>
+            <section class="welcome">
+                <div>
+                    <p class="eyebrow">SERVICE DESK</p>
+                    <h1>Olá! Como podemos ajudar?</h1>
+                    <p class="subtitle">
+                        Abra um chamado ou acompanhe as solicitações da equipe.
+                    </p>
                 </div>
-
-                <form id="ticket-form">
-                    <label for="title">Título</label>
-                    <input
-                        id="title"
-                        name="title"
-                        type="text"
-                        minlength="5"
-                        maxlength="200"
-                        placeholder="Ex.: Pedido não apareceu no ERP"
-                        required
-                    >
-
-                    <label for="description">Descreva o problema</label>
-                    <textarea
-                        id="description"
-                        name="description"
-                        minlength="10"
-                        rows="4"
-                        placeholder="Conte o que aconteceu e qual área foi afetada."
-                        required
-                    ></textarea>
-
-                    <label for="requester">Solicitante</label>
-                    <select id="requester" name="requester_id" required>
-                        <option value="1">Camila Nogueira — Atendimento</option>
-                        <option value="2">Rafael Martins — Logística</option>
-                    </select>
-
-                    <div class="form-row">
-                        <div>
-                            <label for="category">Categoria</label>
-                            <select id="category" name="category_id" required>
-                                <option value="1">Hardware</option>
-                                <option value="2">Software</option>
-                                <option value="3">Redes</option>
-                                <option value="4">ERP</option>
-                                <option value="5">Banco de Dados</option>
-                                <option value="6">E-commerce</option>
-                                <option value="7">Integração API</option>
-                                <option value="8">Faturamento</option>
-                                <option value="9">Estoque</option>
-                                <option value="10">Acesso</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="priority">Prioridade</label>
-                            <select id="priority" name="priority_id" required>
-                                <option value="1">Baixa</option>
-                                <option value="2" selected>Média</option>
-                                <option value="3">Alta</option>
-                                <option value="4">Crítica</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <p id="form-message" class="form-message" role="status"></p>
-
-                    <button id="submit-button" class="primary-button" type="submit">
-                        Enviar chamado
-                    </button>
-                </form>
+                <span class="welcome-icon" aria-hidden="true">✦</span>
             </section>
 
-            <section class="panel tickets-panel">
-                <div class="section-heading">
-                    <div>
-                        <p class="eyebrow">ACOMPANHAMENTO</p>
-                        <h2>Chamados recentes</h2>
+            <section class="metrics" aria-label="Resumo dos chamados">
+                <article class="metric-card">
+                    <span class="metric-label">Todos os chamados</span>
+                    <strong id="total-tickets">—</strong>
+                </article>
+
+                <article class="metric-card">
+                    <span class="metric-label">Chamados ativos</span>
+                    <strong id="open-tickets">—</strong>
+                </article>
+
+                <article class="metric-card">
+                    <span class="metric-label">Prioridade crítica</span>
+                    <strong id="critical-tickets">—</strong>
+                </article>
+            </section>
+
+            <div class="content-grid">
+                <section class="panel form-panel">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">NOVA SOLICITAÇÃO</p>
+                            <h2>Abrir chamado</h2>
+                        </div>
+                        <span class="heading-icon" aria-hidden="true">＋</span>
                     </div>
 
-                    <button id="refresh-button" class="refresh-button" type="button">
-                        Atualizar
-                    </button>
-                </div>
-
-                <div class="ticket-filters">
-                    <div>
-                        <label for="ticket-search">Buscar chamado</label>
+                    <form id="ticket-form">
+                        <label for="title">Título</label>
                         <input
-                            id="ticket-search"
-                            type="search"
-                            placeholder="Título, solicitante ou categoria"
+                            id="title"
+                            name="title"
+                            type="text"
+                            minlength="5"
+                            maxlength="200"
+                            placeholder="Ex.: Pedido não apareceu no ERP"
+                            required
                         >
-                    </div>
 
-                    <div class="form-row">
-                        <div>
-                            <label for="ticket-status-filter">Status</label>
-                            <select
-                                id="ticket-status-filter"
-                                class="status-select"
-                            >
-                                <option value="">Todos os status</option>
-                                <option value="Aberto">Aberto</option>
-                                <option value="Em atendimento">Em atendimento</option>
-                                <option value="Aguardando usuário">
-                                    Aguardando usuário
-                                </option>
-                                <option value="Escalado">Escalado</option>
-                                <option value="Resolvido">Resolvido</option>
-                                <option value="Fechado">Fechado</option>
-                                <option value="Cancelado">Cancelado</option>
-                            </select>
+                        <label for="description">Descreva o problema</label>
+                        <textarea
+                            id="description"
+                            name="description"
+                            minlength="10"
+                            rows="4"
+                            placeholder="Conte o que aconteceu e qual área foi afetada."
+                            required
+                        ></textarea>
+
+                        <div class="form-row">
+                            <div>
+                                <label for="category">Categoria</label>
+                                <select id="category" name="category_id" required>
+                                    <option value="1">Hardware</option>
+                                    <option value="2">Software</option>
+                                    <option value="3">Redes</option>
+                                    <option value="4">ERP</option>
+                                    <option value="5">Banco de Dados</option>
+                                    <option value="6">E-commerce</option>
+                                    <option value="7">Integração API</option>
+                                    <option value="8">Faturamento</option>
+                                    <option value="9">Estoque</option>
+                                    <option value="10">Acesso</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="priority">Prioridade</label>
+                                <select id="priority" name="priority_id" required>
+                                    <option value="1">Baixa</option>
+                                    <option value="2" selected>Média</option>
+                                    <option value="3">Alta</option>
+                                    <option value="4">Crítica</option>
+                                </select>
+                            </div>
                         </div>
 
+                        <p id="form-message" class="form-message" role="status"></p>
+
+                        <button id="submit-button" class="primary-button" type="submit">
+                            Enviar chamado
+                        </button>
+                    </form>
+                </section>
+
+                <section class="panel tickets-panel">
+                    <div class="section-heading">
                         <div>
-                            <label for="ticket-priority-filter">Prioridade</label>
-                            <select
-                                id="ticket-priority-filter"
-                                class="status-select"
-                            >
-                                <option value="">Todas as prioridades</option>
-                                <option value="Baixa">Baixa</option>
-                                <option value="Média">Média</option>
-                                <option value="Alta">Alta</option>
-                                <option value="Crítica">Crítica</option>
-                            </select>
+                            <p class="eyebrow">ACOMPANHAMENTO</p>
+                            <h2>Chamados recentes</h2>
                         </div>
+
+                        <button id="refresh-button" class="refresh-button" type="button">
+                            Atualizar
+                        </button>
                     </div>
 
-                    <button
-                        id="clear-ticket-filters"
-                        class="clear-filters-button"
-                        type="button"
-                    >
-                        Limpar filtros
-                    </button>
-                </div>
+                    <div class="ticket-filters">
+                        <div>
+                            <label for="ticket-search">Buscar chamado</label>
+                            <input
+                                id="ticket-search"
+                                type="search"
+                                placeholder="Título, solicitante ou categoria"
+                            >
+                        </div>
 
-                <p id="list-message" class="list-message" role="status">
-                    Carregando chamados...
-                </p>
-                <div id="ticket-list" class="ticket-list"></div>
-            </section>
+                        <div class="form-row">
+                            <div>
+                                <label for="ticket-status-filter">Status</label>
+                                <select id="ticket-status-filter" class="status-select">
+                                    <option value="">Todos os status</option>
+                                    <option value="Aberto">Aberto</option>
+                                    <option value="Em atendimento">Em atendimento</option>
+                                    <option value="Aguardando usuário">Aguardando usuário</option>
+                                    <option value="Escalado">Escalado</option>
+                                    <option value="Resolvido">Resolvido</option>
+                                    <option value="Fechado">Fechado</option>
+                                    <option value="Cancelado">Cancelado</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="ticket-priority-filter">Prioridade</label>
+                                <select id="ticket-priority-filter" class="status-select">
+                                    <option value="">Todas as prioridades</option>
+                                    <option value="Baixa">Baixa</option>
+                                    <option value="Média">Média</option>
+                                    <option value="Alta">Alta</option>
+                                    <option value="Crítica">Crítica</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button
+                            id="clear-ticket-filters"
+                            class="clear-filters-button"
+                            type="button"
+                        >
+                            Limpar filtros
+                        </button>
+                    </div>
+
+                    <p id="list-message" class="list-message" role="status">
+                        Carregando chamados...
+                    </p>
+                    <div id="ticket-list" class="ticket-list"></div>
+                </section>
+            </div>
         </div>
     </main>
 

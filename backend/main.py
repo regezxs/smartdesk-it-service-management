@@ -1,9 +1,19 @@
+from typing import Annotated
+
 import mysql.connector
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 
 from backend.database import get_connection
+from backend.security import (
+    create_access_token,
+    get_current_user,
+    get_user_by_email,
+    require_roles,
+    verify_password,
+)
 
 
 app = FastAPI(
@@ -20,25 +30,28 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
 class TicketCreate(BaseModel):
     title: str = Field(min_length=5, max_length=200)
     description: str = Field(min_length=10)
-    requester_id: int = Field(gt=0)
     category_id: int = Field(gt=0)
     priority_id: int = Field(gt=0)
 
 
 class TicketStatusUpdate(BaseModel):
     status_id: int = Field(gt=0)
-    changed_by: int = Field(gt=0)
+
 
 class TicketAssignment(BaseModel):
     analyst_id: int = Field(gt=0)
-    changed_by: int = Field(gt=0)
+
+
+class AccessToken(BaseModel):
+    access_token: str
+    token_type: str
 
 
 TICKET_SELECT = """
@@ -78,6 +91,29 @@ def close_database_resources(cursor, connection):
         connection.close()
 
 
+def ensure_ticket_access(cursor, ticket_id: int, current_user: dict):
+    cursor.execute(
+        "SELECT requester_id FROM tickets WHERE ticket_id = %s",
+        (ticket_id,),
+    )
+    ticket = cursor.fetchone()
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Chamado não encontrado.",
+        )
+
+    is_requester = current_user["role"] == "Solicitante"
+    is_owner = ticket["requester_id"] == current_user["user_id"]
+
+    if is_requester and not is_owner:
+        raise HTTPException(
+            status_code=404,
+            detail="Chamado não encontrado.",
+        )
+
+
 @app.get("/")
 def home():
     return {"message": "SmartDesk API está funcionando"}
@@ -87,17 +123,64 @@ def home():
 def health_check():
     return {"status": "ok"}
 
+@app.get("/users/me")
+def read_my_profile(
+    current_user: Annotated[dict, Depends(get_current_user)],
+):
+    return {
+        "user_id": current_user["user_id"],
+        "full_name": current_user["full_name"],
+        "email": current_user["email"],
+        "role_name": current_user["role"],
+    }
+
+@app.post("/token", response_model=AccessToken)
+def login(
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+):
+    user = get_user_by_email(form_data.username)
+
+    if (
+        user is None
+        or not user["is_active"]
+        or not verify_password(
+            form_data.password,
+            user["password_hash"],
+        )
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="E-mail ou senha incorretos.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return AccessToken(
+        access_token=create_access_token(user["user_id"]),
+        token_type="bearer",
+    )
+
 
 @app.get("/tickets")
-def list_tickets():
+def list_tickets(
+    current_user: Annotated[dict, Depends(get_current_user)],
+):
     connection = None
     cursor = None
 
     try:
         connection = get_connection()
         cursor = connection.cursor(dictionary=True)
-        cursor.execute(TICKET_SELECT + " ORDER BY t.ticket_id")
 
+        query = TICKET_SELECT
+        parameters = ()
+
+        if current_user["role"] == "Solicitante":
+            query += " WHERE t.requester_id = %s"
+            parameters = (current_user["user_id"],)
+
+        query += " ORDER BY t.ticket_id"
+
+        cursor.execute(query, parameters)
         tickets = cursor.fetchall()
 
         return {
@@ -116,26 +199,24 @@ def list_tickets():
 
 
 @app.get("/tickets/{ticket_id}")
-def get_ticket(ticket_id: int):
+def get_ticket(
+    ticket_id: int,
+    current_user: Annotated[dict, Depends(get_current_user)],
+):
     connection = None
     cursor = None
 
     try:
         connection = get_connection()
         cursor = connection.cursor(dictionary=True)
+
+        ensure_ticket_access(cursor, ticket_id, current_user)
+
         cursor.execute(
             TICKET_SELECT + " WHERE t.ticket_id = %s",
             (ticket_id,),
         )
-
         ticket = cursor.fetchone()
-
-        if ticket is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Chamado não encontrado.",
-            )
-
         return ticket
 
     except mysql.connector.Error as error:
@@ -149,7 +230,10 @@ def get_ticket(ticket_id: int):
 
 
 @app.get("/tickets/{ticket_id}/history")
-def list_ticket_history(ticket_id: int):
+def list_ticket_history(
+    ticket_id: int,
+    current_user: Annotated[dict, Depends(get_current_user)],
+):
     connection = None
     cursor = None
 
@@ -157,16 +241,7 @@ def list_ticket_history(ticket_id: int):
         connection = get_connection()
         cursor = connection.cursor(dictionary=True)
 
-        cursor.execute(
-            "SELECT ticket_id FROM tickets WHERE ticket_id = %s",
-            (ticket_id,),
-        )
-
-        if cursor.fetchone() is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Chamado não encontrado.",
-            )
+        ensure_ticket_access(cursor, ticket_id, current_user)
 
         cursor.execute(
             """
@@ -205,7 +280,10 @@ def list_ticket_history(ticket_id: int):
 
 
 @app.post("/tickets", status_code=201)
-def create_ticket(ticket: TicketCreate):
+def create_ticket(
+    ticket: TicketCreate,
+    current_user: Annotated[dict, Depends(get_current_user)],
+):
     connection = None
     cursor = None
 
@@ -237,7 +315,7 @@ def create_ticket(ticket: TicketCreate):
             (
                 ticket.title,
                 ticket.description,
-                ticket.requester_id,
+                current_user["user_id"],
                 ticket.category_id,
                 ticket.priority_id,
             ),
@@ -257,14 +335,30 @@ def create_ticket(ticket: TicketCreate):
 
         raise HTTPException(
             status_code=400,
-            detail="Não foi possível criar o chamado. Confira os IDs informados.",
+            detail="Não foi possível criar o chamado. Confira os dados informados.",
         ) from error
 
     finally:
         close_database_resources(cursor, connection)
 
+
 @app.patch("/tickets/{ticket_id}/status")
-def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
+def update_ticket_status(
+    ticket_id: int,
+    update: TicketStatusUpdate,
+    current_user: Annotated[
+        dict,
+        Depends(
+            require_roles(
+                "Administrador",
+                "Gestor",
+                "Analista N1",
+                "Analista N2",
+                "Analista N3",
+            )
+        ),
+    ],
+):
     connection = None
     cursor = None
 
@@ -401,7 +495,7 @@ def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
             """,
             (
                 ticket_id,
-                update.changed_by,
+                current_user["user_id"],
                 old_status_name,
                 new_status_name,
             ),
@@ -422,14 +516,30 @@ def update_ticket_status(ticket_id: int, update: TicketStatusUpdate):
 
         raise HTTPException(
             status_code=400,
-            detail="Não foi possível atualizar o status. Confira os IDs informados.",
+            detail="Não foi possível atualizar o status.",
         ) from error
 
     finally:
         close_database_resources(cursor, connection)
 
+
 @app.patch("/tickets/{ticket_id}/assignment")
-def assign_ticket(ticket_id: int, assignment: TicketAssignment):
+def assign_ticket(
+    ticket_id: int,
+    assignment: TicketAssignment,
+    current_user: Annotated[
+        dict,
+        Depends(
+            require_roles(
+                "Administrador",
+                "Gestor",
+                "Analista N1",
+                "Analista N2",
+                "Analista N3",
+            )
+        ),
+    ],
+):
     connection = None
     cursor = None
 
@@ -475,16 +585,6 @@ def assign_ticket(ticket_id: int, assignment: TicketAssignment):
                 detail="Analista ativo não encontrado.",
             )
 
-        cursor.execute(
-            "SELECT user_id FROM users WHERE user_id = %s",
-            (assignment.changed_by,),
-        )
-        if cursor.fetchone() is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Usuário responsável pela alteração não encontrado.",
-            )
-
         if ticket["assigned_to"] == assignment.analyst_id:
             return {
                 "message": "O chamado já está atribuído a esse analista.",
@@ -513,7 +613,7 @@ def assign_ticket(ticket_id: int, assignment: TicketAssignment):
             """,
             (
                 ticket_id,
-                assignment.changed_by,
+                current_user["user_id"],
                 old_assignee,
                 new_assignee,
             ),
