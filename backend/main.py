@@ -1,3 +1,4 @@
+import os
 from typing import Annotated
 
 import mysql.connector
@@ -20,6 +21,24 @@ app = FastAPI(
     title="SmartDesk API",
     description="API para gerenciamento de chamados de TI",
     version="0.1.0",
+)
+
+frontend_origin = os.getenv("FRONTEND_ORIGIN")
+
+allowed_origins = [
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+]
+
+if frontend_origin:
+    allowed_origins.append(frontend_origin.rstrip("/"))
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 app.add_middleware(
