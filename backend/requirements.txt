@@ -5,6 +5,5 @@ python-dotenv==1.2.4
 pwdlib[argon2]
 pyjwt
 python-multipart
-pwdlib[argon2]
-pyjwt
-python-multipart
+httpx2
+pytest
