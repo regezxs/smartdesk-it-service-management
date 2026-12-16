@@ -1,5 +1,7 @@
 # SmartDesk
 
+[![SmartDesk API tests](https://github.com/regezxs/smartdesk-it-service-management/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/regezxs/smartdesk-it-service-management/actions/workflows/tests.yml)
+
 Sistema de demonstração para abertura e acompanhamento de chamados de suporte de TI em uma operação de e-commerce.
 
 O projeto conecta uma interface web a uma API REST com FastAPI e a um banco MySQL. Os dados de demonstração são fictícios.
